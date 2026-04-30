@@ -1,0 +1,20 @@
+"use strict";
+var __importDefault = (this && this.__importDefault) || function (mod) {
+    return (mod && mod.__esModule) ? mod : { "default": mod };
+};
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.contactRouter = void 0;
+const express_1 = require("express");
+const multer_1 = __importDefault(require("multer"));
+const contactController_1 = require("../controllers/contactController");
+const user_1 = require("../user");
+const upload = (0, multer_1.default)({ storage: multer_1.default.memoryStorage() });
+exports.contactRouter = (0, express_1.Router)();
+exports.contactRouter.use(user_1.requireUser);
+exports.contactRouter.post("/contacts/upload", upload.single("file"), contactController_1.contactController.upload);
+exports.contactRouter.get("/contacts", contactController_1.contactController.list);
+exports.contactRouter.delete("/contacts/by-source/:source", contactController_1.contactController.deleteBySource);
+exports.contactRouter.get("/contacts/stats", contactController_1.contactController.stats);
+exports.contactRouter.get("/contacts/uploads", contactController_1.contactController.uploads);
+exports.contactRouter.get("/contacts/by-source/:source", contactController_1.contactController.bySource);
+exports.contactRouter.delete("/contacts/:contact_id", contactController_1.contactController.delete);

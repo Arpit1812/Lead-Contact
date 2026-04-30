@@ -1,0 +1,16 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.internalRouter = void 0;
+const express_1 = require("express");
+const internalController_1 = require("../controllers/internalController");
+exports.internalRouter = (0, express_1.Router)();
+exports.internalRouter.post("/internal/email-logs", internalController_1.internalController.emailLogs);
+exports.internalRouter.get("/internal/auto-reply-campaigns", internalController_1.internalController.autoReplyCampaigns);
+exports.internalRouter.get("/internal/conversations/:campaign_id", internalController_1.internalController.conversations);
+exports.internalRouter.get("/internal/message-exists/:gmail_message_id", internalController_1.internalController.messageExists);
+exports.internalRouter.post("/internal/record-reply", internalController_1.internalController.recordReply);
+exports.internalRouter.post("/internal/record-auto-reply", internalController_1.internalController.recordAutoReply);
+exports.internalRouter.get("/internal/users-with-auto-reply", internalController_1.internalController.usersWithAutoReply);
+exports.internalRouter.get("/internal/conversation-history/:conversation_id", internalController_1.internalController.conversationHistory);
+exports.internalRouter.get("/internal/calendar-availability/:user_id", internalController_1.internalController.calendarAvailability);
+exports.internalRouter.post("/internal/book-meeting", internalController_1.internalController.bookMeeting);

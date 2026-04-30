@@ -1,0 +1,14 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.templateRouter = void 0;
+const express_1 = require("express");
+const templateController_1 = require("../controllers/templateController");
+const user_1 = require("../user");
+exports.templateRouter = (0, express_1.Router)();
+exports.templateRouter.use(user_1.requireUser);
+exports.templateRouter.post("/templates", templateController_1.templateController.create);
+exports.templateRouter.get("/templates", templateController_1.templateController.list);
+exports.templateRouter.get("/templates/:template_id", templateController_1.templateController.get);
+exports.templateRouter.put("/templates/:template_id", templateController_1.templateController.update);
+exports.templateRouter.delete("/templates/:template_id", templateController_1.templateController.delete);
+exports.templateRouter.post("/templates/:template_id/preview", templateController_1.templateController.preview);

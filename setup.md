@@ -4,29 +4,17 @@ This guide will help you set up the Lead Contact backend API.
 
 ## Prerequisites
 
-- Python 3.8 or higher
-- MongoDB instance (local or cloud)
+- Node.js 20 or higher
+- PostgreSQL database (Neon recommended)
 - Google Cloud Project with OAuth credentials
 - (Optional) Trigger.dev account for background job processing
 
 ## Installation Steps
 
-### 1. Create Virtual Environment
+### 1. Install Dependencies
 
 ```bash
-# Windows
-python -m venv venv
-venv\Scripts\activate
-
-# Linux/Mac
-python3 -m venv venv
-source venv/bin/activate
-```
-
-### 2. Install Dependencies
-
-```bash
-pip install -r requirements.txt
+npm install
 ```
 
 ### 3. Configure Environment Variables
@@ -39,20 +27,20 @@ cp .env.example .env
 
 Edit `.env` with your actual values. See `.env.example` for required variables.
 
-### 4. Set Up MongoDB
+### 4. Set Up PostgreSQL (Neon)
 
-#### Option A: Local MongoDB
+Set `DATABASE_URL` in `.env`:
 
-1. Install MongoDB locally
-2. Start MongoDB service
-3. Use connection string: `mongodb://localhost:27017`
+```bash
+DATABASE_URL=postgresql://neondb_owner:npg_c28PIlgKkxZV@ep-fancy-sky-an8btit2-pooler.c-6.us-east-1.aws.neon.tech/neondb?sslmode=require&channel_binding=require
+```
 
-#### Option B: MongoDB Atlas (Cloud)
+Then sync schema:
 
-1. Create account at [MongoDB Atlas](https://www.mongodb.com/cloud/atlas)
-2. Create a new cluster
-3. Get your connection string from the cluster settings
-4. Update `MONGO_URI` in `.env`
+```bash
+npm run prisma:generate
+npm run prisma:push
+```
 
 ### 5. Set Up Google OAuth
 
@@ -88,49 +76,30 @@ If you want background job processing:
 ### Development Mode
 
 ```bash
-python main.py
-```
-
-Or using uvicorn directly:
-
-```bash
-uvicorn main:app --reload --host 0.0.0.0 --port 8000
+npm run dev
 ```
 
 The API will be available at:
 - API: http://localhost:8000
-- API Documentation: http://localhost:8000/docs
-- ReDoc: http://localhost:8000/redoc
 
 ### Production Mode
 
 ```bash
-uvicorn main:app --host 0.0.0.0 --port 8000 --workers 4
+npm run build
+npm start
 ```
 
 ## Project Structure
 
 ```
 backend/
-├── api/                    # API routes and dependencies
-│   ├── routes/            # Route handlers
-│   ├── dependencies/      # Shared dependencies
-│   └── webhooks/          # Webhook handlers
-├── core/                   # Core business logic
-│   ├── auth/              # Authentication logic
-│   ├── campaigns/         # Campaign models
-│   ├── calendar/          # Calendar integration
-│   ├── templates/         # Email templates
-│   └── csv/               # CSV processing
-├── db/                     # Database layer
-│   └── mongodb/           # MongoDB repositories
-├── providers/              # External provider integrations
-│   └── gmail/             # Gmail provider
-├── integrations/           # Third-party integrations
-├── services/               # Business services
-├── utils/                  # Utility functions
-├── config.py              # Configuration settings
-└── main.py                # Application entry point
+├── prisma/                 # SQL schema
+├── src/
+│   ├── app.ts             # Express app + routes
+│   ├── db.ts              # Prisma client setup
+│   ├── user.ts            # User header middleware
+│   └── server.ts          # Runtime entry point
+└── tests/                  # Jest + Supertest tests
 ```
 
 ## API Endpoints
@@ -190,11 +159,11 @@ curl http://localhost:8000/health
 
 ## Troubleshooting
 
-### MongoDB Connection Issues
+### Database Connection Issues
 
-- Verify MongoDB is running
-- Check connection string format
-- Ensure network access is allowed (for Atlas)
+- Verify `DATABASE_URL` is valid
+- Ensure Neon DB is reachable from your network
+- Run `npm run prisma:push` after schema changes
 
 ### OAuth Issues
 
@@ -214,7 +183,7 @@ See `.env.example` for all required and optional environment variables.
 
 ## Additional Resources
 
-- [FastAPI Documentation](https://fastapi.tiangolo.com/)
-- [MongoDB Documentation](https://docs.mongodb.com/)
+- [Express Documentation](https://expressjs.com/)
+- [Prisma Documentation](https://www.prisma.io/docs)
 - [Google OAuth Documentation](https://developers.google.com/identity/protocols/oauth2)
 

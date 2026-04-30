@@ -1,0 +1,15 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.promptRouter = void 0;
+const express_1 = require("express");
+const promptController_1 = require("../controllers/promptController");
+const user_1 = require("../user");
+exports.promptRouter = (0, express_1.Router)();
+exports.promptRouter.get("/prompts/system-default", promptController_1.promptController.systemDefault);
+exports.promptRouter.post("/prompts", user_1.requireUser, promptController_1.promptController.create);
+exports.promptRouter.get("/prompts", user_1.requireUser, promptController_1.promptController.list);
+exports.promptRouter.get("/prompts/:prompt_id", user_1.requireUser, promptController_1.promptController.get);
+exports.promptRouter.put("/prompts/:prompt_id", user_1.requireUser, promptController_1.promptController.update);
+exports.promptRouter.post("/prompts/:prompt_id/set-default", user_1.requireUser, promptController_1.promptController.setDefault);
+exports.promptRouter.delete("/prompts/:prompt_id", user_1.requireUser, promptController_1.promptController.delete);
+exports.promptRouter.post("/prompts/test", user_1.requireUser, promptController_1.promptController.test);
