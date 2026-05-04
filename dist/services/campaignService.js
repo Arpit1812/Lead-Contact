@@ -96,6 +96,7 @@ exports.campaignService = {
         }
         let sentCount = 0;
         let failedCount = 0;
+        let firstFailureMessage = null;
         for (const contact of contacts) {
             const values = (0, template_1.contactTemplateValues)(contact);
             const subject = (0, template_1.renderTemplate)(template.subject, values);
@@ -130,6 +131,10 @@ exports.campaignService = {
             }
             catch (error) {
                 failedCount += 1;
+                const failureMessage = error instanceof Error ? error.message : "Unknown Gmail send error";
+                if (!firstFailureMessage) {
+                    firstFailureMessage = failureMessage;
+                }
                 await campaignRepository_1.campaignRepository.log({
                     userId,
                     campaignId: campaign.id,
@@ -139,7 +144,7 @@ exports.campaignService = {
                     subject,
                     body,
                     status: "failed",
-                    errorMessage: error instanceof Error ? error.message : "Unknown Gmail send error",
+                    errorMessage: failureMessage,
                 });
             }
         }
@@ -148,6 +153,7 @@ exports.campaignService = {
             processedEmails: contacts.length,
             sentEmails: sentCount,
             failedEmails: failedCount,
+            errorMessage: failedCount > 0 ? firstFailureMessage : null,
             completedAt: new Date(),
         });
         return {

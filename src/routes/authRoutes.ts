@@ -5,6 +5,7 @@ import { providerRepository } from "../repositories/providerRepository";
 import { requestHeaders, requireUser, type UserRequest } from "../user";
 
 export const authRouter = Router();
+const frontendSettingsUrl = `${env.frontendUrl.replace(/\/$/, "")}/settings`;
 
 authRouter.get("/providers/:provider/url", requireUser, (req: UserRequest, res) => {
   const provider = String(req.params.provider).toLowerCase();
@@ -104,18 +105,17 @@ authRouter.get("/oauth/callback/:provider", async (req, res) => {
       scope: tokenData.scope ?? null,
     });
 
-    return res.json({
-      status: "connected",
-      provider: "google",
-      user: {
-        id: userId,
-        email: session.user.email,
-        name: session.user.name ?? "",
-      },
-    });
+    const redirectUrl = new URL(frontendSettingsUrl);
+    redirectUrl.searchParams.set("gmail", "connected");
+    redirectUrl.searchParams.set("provider", "google");
+    return res.redirect(302, redirectUrl.toString());
   } catch (error) {
-    return res.status(500).json({
-      detail: `Authentication failed: ${error instanceof Error ? error.message : "unknown error"}`,
-    });
+    const redirectUrl = new URL(frontendSettingsUrl);
+    redirectUrl.searchParams.set("gmail", "error");
+    redirectUrl.searchParams.set(
+      "detail",
+      error instanceof Error ? error.message : "Authentication failed",
+    );
+    return res.redirect(302, redirectUrl.toString());
   }
 });

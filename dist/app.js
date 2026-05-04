@@ -55,7 +55,7 @@ const user_1 = require("./user");
 dotenv_1.default.config();
 exports.app = (0, express_1.default)();
 exports.app.use((0, cors_1.default)({
-    origin: ["http://localhost:3000", "http://127.0.0.1:3000"],
+    origin: ["http://localhost:3000"],
     credentials: true,
 }));
 if (process.env.NODE_ENV !== "test") {
