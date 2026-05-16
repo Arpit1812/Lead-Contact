@@ -7,6 +7,7 @@ const env_1 = require("../config/env");
 const providerRepository_1 = require("../repositories/providerRepository");
 const user_1 = require("../user");
 exports.authRouter = (0, express_1.Router)();
+const frontendSettingsUrl = `${env_1.env.frontendUrl.replace(/\/$/, "")}/settings`;
 exports.authRouter.get("/providers/:provider/url", user_1.requireUser, (req, res) => {
     const provider = String(req.params.provider).toLowerCase();
     if (!["gmail", "google"].includes(provider)) {
@@ -87,19 +88,15 @@ exports.authRouter.get("/oauth/callback/:provider", async (req, res) => {
             expiresAt: tokenData.expires_in ? new Date(Date.now() + tokenData.expires_in * 1000) : null,
             scope: tokenData.scope ?? null,
         });
-        return res.json({
-            status: "connected",
-            provider: "google",
-            user: {
-                id: userId,
-                email: session.user.email,
-                name: session.user.name ?? "",
-            },
-        });
+        const redirectUrl = new URL(frontendSettingsUrl);
+        redirectUrl.searchParams.set("gmail", "connected");
+        redirectUrl.searchParams.set("provider", "google");
+        return res.redirect(302, redirectUrl.toString());
     }
     catch (error) {
-        return res.status(500).json({
-            detail: `Authentication failed: ${error instanceof Error ? error.message : "unknown error"}`,
-        });
+        const redirectUrl = new URL(frontendSettingsUrl);
+        redirectUrl.searchParams.set("gmail", "error");
+        redirectUrl.searchParams.set("detail", error instanceof Error ? error.message : "Authentication failed");
+        return res.redirect(302, redirectUrl.toString());
     }
 });

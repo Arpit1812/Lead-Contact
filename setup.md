@@ -51,7 +51,7 @@ npm run prisma:push
    - Go to "APIs & Services" > "Credentials"
    - Click "Create Credentials" > "OAuth client ID"
    - Choose "Web application"
-   - Add authorized redirect URIs (e.g., `http://localhost:8000/api/auth/google/callback`)
+   - Add authorized redirect URIs (e.g., `http://localhost:8000/api/oauth/callback/google`)
 5. Copy Client ID and Client Secret to `.env`
 
 ### 6. (Optional) Set Up Google Generative AI
@@ -105,9 +105,13 @@ backend/
 ## API Endpoints
 
 ### Authentication
-- `POST /api/auth/google` - Initiate Google OAuth flow
-- `GET /api/auth/google/callback` - OAuth callback handler
-- `GET /api/auth/me` - Get current user info
+- `POST /api/auth/sign-up/email` - Better Auth email/password sign up
+- `POST /api/auth/sign-in/email` - Better Auth email/password sign in
+- `POST /api/auth/sign-out` - Better Auth sign out
+- `GET /api/auth/session` - Better Auth current session
+- `GET /api/me` - Backend user/session view used by app routes
+- `GET /api/providers/google/url` - Generate Google OAuth URL (requires session)
+- `GET /api/oauth/callback/google` - OAuth callback and provider token storage
 
 ### Providers
 - `GET /api/providers` - List all providers
@@ -153,9 +157,15 @@ curl http://localhost:8000/health
 
 ### Test Authentication Flow
 
-1. Navigate to `http://localhost:8000/api/auth/google` in browser
-2. Complete OAuth flow
-3. Check callback endpoint receives tokens
+1. Create account:
+   ```bash
+   curl -X POST http://localhost:8000/api/auth/sign-up/email \
+     -H "Content-Type: application/json" \
+     -d '{"email":"test@example.com","password":"Passw0rd!","name":"Test User"}'
+   ```
+2. Sign in and keep cookie/session.
+3. Open `http://localhost:8000/api/providers/google/url` to get OAuth URL.
+4. Complete OAuth flow and verify callback is received at `/api/oauth/callback/google`.
 
 ## Troubleshooting
 
@@ -170,6 +180,12 @@ curl http://localhost:8000/health
 - Verify redirect URI matches Google Cloud Console settings
 - Check that Gmail API is enabled
 - Ensure OAuth consent screen is configured
+
+### Better Auth Issues
+
+- Ensure `BETTER_AUTH_SECRET` is set (at least 32 random characters)
+- Ensure `BETTER_AUTH_URL` matches your backend origin (e.g., `http://localhost:8000`)
+- Ensure `FRONTEND_URL` is present in trusted origins
 
 ### Import Errors
 
@@ -186,4 +202,3 @@ See `.env.example` for all required and optional environment variables.
 - [Express Documentation](https://expressjs.com/)
 - [Prisma Documentation](https://www.prisma.io/docs)
 - [Google OAuth Documentation](https://developers.google.com/identity/protocols/oauth2)
-

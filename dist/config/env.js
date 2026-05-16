@@ -5,7 +5,7 @@ exports.requireEnv = requireEnv;
 require("dotenv/config");
 exports.env = {
     port: Number(process.env.PORT ?? 8000),
-    backendUrl: process.env.BACKEND_URL ?? "http://127.0.0.1:8000",
+    backendUrl: process.env.BACKEND_URL ?? "http://localhost:8000",
     frontendUrl: process.env.FRONTEND_URL ?? "http://localhost:3000",
     googleClientId: process.env.GOOGLE_CLIENT_ID ?? "",
     googleClientSecret: process.env.GOOGLE_CLIENT_SECRET ?? "",
