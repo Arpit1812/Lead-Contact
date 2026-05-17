@@ -9,7 +9,7 @@ datasource db {
 
 model User {
   id            String     @id
-  name          String
+  name          String?
   email         String     @unique
   emailVerified Boolean    @default(false)
   image         String?
@@ -23,6 +23,12 @@ model User {
   emailLogs     EmailLog[]
   accounts      Account[]
   sessions      Session[]
+  onboardingCompleted Boolean @default(false) @map("onboarding_completed")
+  companyName         String? @map("company_name")
+  companyWebsite      String? @map("company_website")
+  companyLogo         String? @map("company_logo")
+  competitors         String[] @default([]) @map("competitors")
+  plan                String  @default("free") @map("plan")
 
   @@map("user")
 }

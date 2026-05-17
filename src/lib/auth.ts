@@ -27,11 +27,11 @@ const trustedOrigins = Array.from(
 const socialProviders =
   process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET
     ? {
-        google: {
-          clientId: process.env.GOOGLE_CLIENT_ID,
-          clientSecret: process.env.GOOGLE_CLIENT_SECRET,
-        },
-      }
+      google: {
+        clientId: process.env.GOOGLE_CLIENT_ID,
+        clientSecret: process.env.GOOGLE_CLIENT_SECRET,
+      },
+    }
     : undefined;
 
 const pool = new Pool({
@@ -51,4 +51,7 @@ export const auth = betterAuth({
     enabled: true,
   },
   socialProviders,
+  advanced: {
+    useSecureCookies: process.env.NODE_ENV === "production",
+  },
 });

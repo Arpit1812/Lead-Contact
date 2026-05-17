@@ -12,6 +12,7 @@ import { campaignRouter } from "./routes/campaignRoutes";
 import { calendarRouter } from "./routes/calendarRoutes";
 import { internalRouter } from "./routes/internalRoutes";
 import { triggerWebhookRouter } from "./webhooks/triggerWebhooks";
+import { userRouter } from "./routes/userRoutes";
 import { requestHeaders } from "./user";
 
 dotenv.config();
@@ -40,11 +41,6 @@ app.get("/health", (_req, res) => {
   res.json({ status: "healthy" });
 });
 
-app.get("/api/me", async (req, res) => {
-  const session = await auth.api.getSession({ headers: requestHeaders(req) });
-  if (!session) return res.status(401).json({ detail: "Unauthorized" });
-  res.json({ user: session.user, session: session.session });
-});
 
 app.use("/api", authRouter);
 app.use("/api", providerRouter);
@@ -54,6 +50,7 @@ app.use("/api", promptRouter);
 app.use("/api", campaignRouter);
 app.use("/api", calendarRouter);
 app.use("/api", internalRouter);
+app.use("/api", userRouter);
 app.use("/api", triggerWebhookRouter);
 
 app.use((err: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
