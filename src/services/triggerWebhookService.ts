@@ -6,7 +6,7 @@ export const triggerWebhookService = {
     await campaignRepository.update(input.campaign_id, {
       status: input.status,
       errorMessage: input.error_message ?? null,
-      startedAt: ["running", "completed", "failed"].includes(input.status) ? new Date() : undefined,
+      startedAt: input.status === "running" ? new Date() : undefined,
       completedAt: ["completed", "failed", "cancelled"].includes(input.status) ? new Date() : undefined,
     });
     return { success: true };

@@ -158,6 +158,7 @@ model Campaign {
   autoReplySubject    String         @default("Re: {{original_subject}}")
   autoReplyBody       String         @default("Thank you for your reply!")
   maxRepliesPerThread Int            @default(3)
+  inviteUrl           String?        @map("invite_url")
   startedAt           DateTime?
   completedAt         DateTime?
   createdAt           DateTime       @default(now())

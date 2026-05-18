@@ -3,11 +3,10 @@ import { templateController } from "../controllers/templateController";
 import { requireUser } from "../user";
 
 export const templateRouter = Router();
-templateRouter.use(requireUser);
-
-templateRouter.post("/templates", templateController.create);
-templateRouter.get("/templates", templateController.list);
-templateRouter.get("/templates/:template_id", templateController.get);
-templateRouter.put("/templates/:template_id", templateController.update);
-templateRouter.delete("/templates/:template_id", templateController.delete);
-templateRouter.post("/templates/:template_id/preview", templateController.preview);
+const u = requireUser;
+templateRouter.post("/templates", u, templateController.create);
+templateRouter.get("/templates", u, templateController.list);
+templateRouter.get("/templates/:template_id", u, templateController.get);
+templateRouter.put("/templates/:template_id", u, templateController.update);
+templateRouter.delete("/templates/:template_id", u, templateController.delete);
+templateRouter.post("/templates/:template_id/preview", u, templateController.preview);

@@ -1,6 +1,7 @@
 import cors from "cors";
 import dotenv from "dotenv";
 import express from "express";
+import { env } from "./config/env";
 import { ZodError } from "zod";
 import { auth } from "./auth";
 import { authRouter } from "./routes/authRoutes";
@@ -21,7 +22,7 @@ export const app = express();
 
 app.use(
   cors({
-    origin: ["http://localhost:3000"],
+    origin: [env.frontendUrl, "http://localhost:3000"].filter(Boolean),
     credentials: true,
   }),
 );

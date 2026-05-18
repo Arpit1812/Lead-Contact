@@ -1,5 +1,7 @@
 import { calendarService } from "./calendarService";
 import { geminiClient } from "../integrations/geminiClient";
+import { generateAIReply } from "../trigger/replyAgent";
+import { env } from "../config/env";
 import { promptRepository } from "../repositories/promptRepository";
 import { HttpError } from "../utils/http";
 
@@ -89,17 +91,43 @@ export const promptService = {
     return { success: true };
   },
 
-  async test(userId: string, input: { user_message?: string; prompt_text?: string; cal_tools_enabled?: boolean }) {
+  async test(userId: string, input: { user_message?: string; prompt_text?: string; cal_tools_enabled?: boolean; invite_url?: string }) {
     const userMessage = input.user_message ?? "Hello";
     const promptText = input.prompt_text ?? SYSTEM_DEFAULT_PROMPT;
-    const aiResponse = await geminiClient.generateReply(promptText, userMessage);
+
+    if (!env.googleGenerativeAiApiKey) {
+      return {
+        success: true,
+        ai_response: `Mock AI response: received "${userMessage}"`,
+        booking_url: null,
+        booking_id: null,
+        cal_tools_enabled: false,
+      };
+    }
+
     const calendarStatus = await calendarService.status(userId);
+    const calToolsEnabled = input.cal_tools_enabled ?? calendarStatus.cal_tools_enabled;
+
+    const aiResponse = await generateAIReply({
+      originalSubject: "AI Playground Test",
+      contactEmail: "test@example.com",
+      contactName: "Test User",
+      userId,
+      replySubject: "AI Playground Test",
+      replyBody: userMessage,
+      conversationHistory: [],
+      campaignContext: "AI Playground test",
+      customPrompt: promptText,
+      calToolsEnabled,
+      inviteUrl: input.invite_url ?? undefined,
+    });
+
     return {
       success: true,
-      ai_response: aiResponse,
+      ai_response: aiResponse.body,
       booking_url: null,
       booking_id: null,
-      cal_tools_enabled: input.cal_tools_enabled ?? calendarStatus.cal_tools_enabled,
+      cal_tools_enabled: calToolsEnabled,
     };
   },
 };

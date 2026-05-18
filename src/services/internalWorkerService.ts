@@ -76,17 +76,27 @@ export const internalWorkerService = {
         user_id: campaign.userId,
         prompt_id: campaign.promptId,
         prompt_text: campaign.prompt?.content ?? null,
+        auto_reply_enabled: campaign.autoReplyEnabled,
         auto_reply_subject: campaign.autoReplySubject,
         auto_reply_body: campaign.autoReplyBody,
         max_replies_per_thread: campaign.maxRepliesPerThread,
         cal_tools_enabled: calendarStatus.cal_tools_enabled,
+        invite_url: (campaign as any).inviteUrl ?? null,
       })),
     };
   },
 
   async conversations(campaignId: string) {
     const conversations = await prisma.conversation.findMany({ where: { campaignId, status: "active" } });
-    return { conversations };
+    return {
+      conversations: conversations.map((c) => ({
+        id: c.id,
+        gmail_thread_id: c.gmailThreadId,
+        contact_email: c.contactEmail,
+        auto_replies_sent: c.autoRepliesSent,
+        status: c.status,
+      })),
+    };
   },
 
   async messageExists(gmailMessageId: string) {
@@ -118,10 +128,12 @@ export const internalWorkerService = {
           });
     if (!conversation) return { success: false };
 
+    const userId = input.user_id ?? conversation.userId;
+    const campaignId = input.campaign_id ?? conversation.campaignId;
     await conversationRepository.addMessage({
       conversationId: conversation.id,
-      userId: input.user_id,
-      campaignId: input.campaign_id,
+      userId,
+      campaignId,
       gmailMessageId: input.gmail_message_id,
       direction: "inbound",
       fromEmail: input.from_email,
@@ -130,14 +142,14 @@ export const internalWorkerService = {
       body: input.body,
       sentAt: input.sent_at ? new Date(input.sent_at) : new Date(),
     });
-    await prisma.campaign.update({ where: { id: input.campaign_id }, data: { repliesCount: { increment: 1 } } });
+    await prisma.campaign.update({ where: { id: campaignId }, data: { repliesCount: { increment: 1 } } });
     return { success: true, conversation_id: conversation.id };
   },
 
   async recordAutoReply(input: {
     conversation_id: string;
-    user_id: string;
-    campaign_id: string;
+    user_id?: string;
+    campaign_id?: string;
     gmail_message_id?: string;
     from_email?: string;
     to_email?: string;
@@ -145,10 +157,13 @@ export const internalWorkerService = {
     body?: string;
     sent_at?: string;
   }) {
+    const conversation = await prisma.conversation.findUnique({ where: { id: input.conversation_id } });
+    const userId = input.user_id ?? conversation?.userId ?? "";
+    const campaignId = input.campaign_id ?? conversation?.campaignId ?? "";
     await conversationRepository.addMessage({
       conversationId: input.conversation_id,
-      userId: input.user_id,
-      campaignId: input.campaign_id,
+      userId,
+      campaignId,
       gmailMessageId: input.gmail_message_id,
       direction: "outbound",
       fromEmail: input.from_email ?? "me",
@@ -175,7 +190,7 @@ export const internalWorkerService = {
           email: user.email,
           access_token: user.providers[0]?.accessToken,
           refresh_token: user.providers[0]?.refreshToken,
-          expiry: user.providers[0]?.expiresAt,
+          token_expiry: user.providers[0]?.expiresAt,
         })),
     };
   },

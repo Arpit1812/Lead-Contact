@@ -8,7 +8,15 @@ export const campaignController = {
   async send(req: UserRequest, res: Response) {
     try {
       const body = z
-        .object({ csv_source: z.string(), template_id: z.string(), prompt_id: z.string().nullable().optional(), name: z.string().optional() })
+        .object({
+          csv_source: z.string(),
+          template_id: z.string(),
+          prompt_id: z.string().nullable().optional(),
+          name: z.string().optional(),
+          auto_reply_enabled: z.boolean().optional(),
+          max_replies_per_thread: z.number().optional(),
+          invite_url: z.string().nullable().optional(),
+        })
         .parse(req.body);
       res.json(await campaignService.send(req.userId!, body));
     } catch (error) {

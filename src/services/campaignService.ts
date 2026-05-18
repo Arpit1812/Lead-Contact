@@ -30,6 +30,7 @@ function serializeCampaign(campaign: Awaited<ReturnType<typeof campaignRepositor
     auto_reply_subject: campaign.autoReplySubject,
     auto_reply_body: campaign.autoReplyBody,
     max_replies_per_thread: campaign.maxRepliesPerThread,
+    invite_url: (campaign as any).inviteUrl ?? null,
     prompt_id: campaign.promptId ?? "",
   };
 }
@@ -56,7 +57,7 @@ function serializeLog(log: Awaited<ReturnType<typeof campaignRepository.log>>) {
 export const campaignService = {
   async send(
     userId: string,
-    input: { csv_source: string; template_id: string; prompt_id?: string | null; name?: string | null },
+    input: { csv_source: string; template_id: string; prompt_id?: string | null; name?: string | null; invite_url?: string | null; auto_reply_enabled?: boolean; max_replies_per_thread?: number },
   ) {
     const template = await templateRepository.findOwned(userId, input.template_id);
     if (!template) throw new HttpError(404, "Template not found");
@@ -71,6 +72,9 @@ export const campaignService = {
       csvSource: input.csv_source,
       templateId: input.template_id,
       promptId: input.prompt_id ?? null,
+      inviteUrl: input.invite_url ?? null,
+      autoReplyEnabled: input.auto_reply_enabled ?? false,
+      maxRepliesPerThread: input.max_replies_per_thread ?? 3,
       status: env.campaignDeliveryMode === "trigger" ? "queued" : "running",
       totalEmails: contacts.length,
       startedAt: env.campaignDeliveryMode === "trigger" ? null : new Date(),
@@ -248,6 +252,7 @@ export const campaignService = {
       body: campaign.autoReplyBody,
       max_replies: campaign.maxRepliesPerThread,
       max_replies_per_thread: campaign.maxRepliesPerThread,
+      invite_url: (campaign as any).inviteUrl ?? null,
       prompt_id: campaign.promptId ?? "",
     };
   },
@@ -255,7 +260,7 @@ export const campaignService = {
   async updateAutoReply(
     userId: string,
     campaignId: string,
-    input: { enabled?: boolean; subject?: string; body?: string; max_replies?: number; prompt_id?: string | null },
+    input: { enabled?: boolean; subject?: string; body?: string; max_replies?: number; prompt_id?: string | null; invite_url?: string | null },
   ) {
     const campaign = await campaignRepository.findOwned(userId, campaignId);
     if (!campaign) throw new HttpError(404, "Campaign not found");
@@ -265,6 +270,7 @@ export const campaignService = {
       autoReplyBody: input.body ?? campaign.autoReplyBody,
       maxRepliesPerThread: input.max_replies ?? campaign.maxRepliesPerThread,
       promptId: input.prompt_id === "" ? null : input.prompt_id,
+      inviteUrl: input.invite_url === "" ? null : (input.invite_url ?? (campaign as any).inviteUrl),
     });
     return this.getAutoReply(userId, updated.id);
   },

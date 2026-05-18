@@ -83,4 +83,9 @@ export const contactRepository = {
   deleteBySource(userId: string, source: string) {
     return prisma.contact.deleteMany({ where: { userId, source } });
   },
+
+  async findEmailsByUser(userId: string): Promise<Set<string>> {
+    const contacts = await prisma.contact.findMany({ where: { userId }, select: { email: true } });
+    return new Set(contacts.map((c) => c.email.toLowerCase()));
+  },
 };

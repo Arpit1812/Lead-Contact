@@ -92,10 +92,12 @@ authRouter.get("/oauth/callback/:provider", async (req, res) => {
     await profileRes.json();
 
     const session = await auth.api.getSession({ headers: requestHeaders(req) });
-    if (!session?.user?.id) {
+    const userId = session?.user?.id
+      ?? (req.headers["x-user-id"] as string | undefined)
+      ?? (req.query.user_id as string | undefined);
+    if (!userId) {
       return res.status(401).json({ detail: "Sign in first, then connect Gmail from Settings." });
     }
-    const userId = session.user.id;
 
     const previous = await providerRepository.findGoogleProvider(userId);
     await providerRepository.upsertGoogleProvider(userId, {
@@ -105,7 +107,11 @@ authRouter.get("/oauth/callback/:provider", async (req, res) => {
       scope: tokenData.scope ?? null,
     });
 
-    const redirectUrl = new URL(frontendSettingsUrl);
+    const state = String(req.query.state ?? "google");
+    const returnBase = state === "onboarding"
+      ? `${env.frontendUrl.replace(/\/$/, "")}/onboarding`
+      : frontendSettingsUrl;
+    const redirectUrl = new URL(returnBase);
     redirectUrl.searchParams.set("gmail", "connected");
     redirectUrl.searchParams.set("provider", "google");
     return res.redirect(302, redirectUrl.toString());
