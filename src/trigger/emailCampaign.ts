@@ -7,6 +7,7 @@ interface CampaignPayload {
     userId: string;
     csvSource: string;
     templateId: string;
+    providerId: string;
     accessToken: string;
     refreshToken?: string;
     tokenExpiry?: string;
@@ -76,7 +77,7 @@ export const sendEmailCampaign = task({
                             if (newTokenInfo.token !== tokenInfo.token) {
                                 clearGmailCache();
                                 tokenInfo = newTokenInfo;
-                                await persistRefreshedToken(payload.backendUrl, payload.userId, newTokenInfo.token, newTokenInfo.expiry);
+                                await persistRefreshedToken(payload.backendUrl, payload.userId, payload.providerId, newTokenInfo.token, newTokenInfo.expiry);
                                 console.log(`Token refreshed at email ${totalSent + totalFailed}`);
                             }
                         }
@@ -227,13 +228,13 @@ async function logEmail(backendUrl: string, data: Record<string, any>) {
     } catch (err) { console.error("Failed to log email:", err); }
 }
 
-async function persistRefreshedToken(backendUrl: string, userId: string, accessToken: string, expiry: string) {
+async function persistRefreshedToken(backendUrl: string, userId: string, providerId: string, accessToken: string, expiry: string) {
     const secret = process.env.INTERNAL_SECRET ?? "";
     try {
         await fetch(`${backendUrl}/api/internal/refresh-token`, {
             method: "POST",
             headers: { "Content-Type": "application/json", "X-Internal-Secret": secret },
-            body: JSON.stringify({ user_id: userId, access_token: accessToken, token_expiry: expiry }),
+            body: JSON.stringify({ user_id: userId, provider_id: providerId, access_token: accessToken, token_expiry: expiry }),
         });
     } catch (err) { console.error("Failed to persist refreshed token:", err); }
 }

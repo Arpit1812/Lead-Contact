@@ -35,11 +35,7 @@ authRouter.get("/providers/:provider/url", requireUser, (req: UserRequest, res) 
   authUrl.searchParams.set("prompt", "consent");
   authUrl.searchParams.set("state", state);
 
-  res.json({
-    auth_url: authUrl.toString(),
-    provider,
-    state,
-  });
+  res.json({ auth_url: authUrl.toString(), provider, state });
 });
 
 authRouter.get("/oauth/callback/:provider", async (req, res) => {
@@ -58,7 +54,6 @@ authRouter.get("/oauth/callback/:provider", async (req, res) => {
   }
 
   try {
-    // Mirror previous Python flow: exchange code, fetch profile, save user+tokens.
     const tokenRes = await fetch("https://oauth2.googleapis.com/token", {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
@@ -89,7 +84,8 @@ authRouter.get("/oauth/callback/:provider", async (req, res) => {
       const profileError = await profileRes.text();
       return res.status(400).json({ detail: `Profile fetch failed: ${profileError}` });
     }
-    await profileRes.json();
+    const profile = (await profileRes.json()) as { email?: string };
+    const gmailEmail = profile.email ?? "";
 
     const session = await auth.api.getSession({ headers: requestHeaders(req) });
     const userId = session?.user?.id
@@ -99,12 +95,12 @@ authRouter.get("/oauth/callback/:provider", async (req, res) => {
       return res.status(401).json({ detail: "Sign in first, then connect Gmail from Settings." });
     }
 
-    const previous = await providerRepository.findGoogleProvider(userId);
     await providerRepository.upsertGoogleProvider(userId, {
       accessToken: tokenData.access_token,
-      refreshToken: tokenData.refresh_token ?? previous?.refreshToken ?? null,
+      refreshToken: tokenData.refresh_token ?? null,
       expiresAt: tokenData.expires_in ? new Date(Date.now() + tokenData.expires_in * 1000) : null,
       scope: tokenData.scope ?? null,
+      email: gmailEmail,
     });
 
     const state = String(req.query.state ?? "google");

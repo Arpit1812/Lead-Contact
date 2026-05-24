@@ -10,7 +10,13 @@ export const campaignController = {
       const body = z
         .object({
           csv_source: z.string(),
-          template_id: z.string(),
+          steps: z.array(z.object({
+            step_number: z.number(),
+            delay_days: z.number().min(0),
+            channel: z.string().default("email"),
+            template_id: z.string(),
+          })).min(1),
+          provider_id: z.string().nullable().optional(),
           prompt_id: z.string().nullable().optional(),
           name: z.string().optional(),
           auto_reply_enabled: z.boolean().optional(),
@@ -129,5 +135,17 @@ export const campaignController = {
     } catch (error) {
       sendError(res, error);
     }
+  },
+
+  async steps(req: UserRequest, res: Response) {
+    try {
+      res.json(await campaignService.steps(req.userId!, String(req.params.campaign_id)));
+    } catch (error) { sendError(res, error); }
+  },
+
+  async enrollments(req: UserRequest, res: Response) {
+    try {
+      res.json(await campaignService.enrollmentStats(req.userId!, String(req.params.campaign_id)));
+    } catch (error) { sendError(res, error); }
   },
 };

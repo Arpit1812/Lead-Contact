@@ -5,6 +5,7 @@ export type TriggerCampaignPayload = {
   userId: string;
   csvSource: string;
   templateId: string;
+  providerId: string;
   accessToken: string;
   refreshToken?: string | null;
   tokenExpiry?: string | null;

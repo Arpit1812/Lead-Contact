@@ -5,8 +5,11 @@ import { HttpError } from "../utils/http";
 const REFRESH_SKEW_MS = 5 * 60 * 1000;
 
 export const gmailTokenService = {
-  async getValidAccessToken(userId: string) {
-    const provider = await providerRepository.findGoogleProvider(userId);
+  async getValidAccessToken(userId: string, providerId?: string | null) {
+    const provider = providerId
+      ? await providerRepository.findGoogleProviderById(userId, providerId)
+      : await providerRepository.findGoogleProvider(userId);
+
     if (!provider?.accessToken) {
       throw new HttpError(400, "Gmail is not connected. Connect Gmail in Settings before sending campaigns.");
     }
@@ -26,6 +29,7 @@ export const gmailTokenService = {
       refreshToken: refreshed.refresh_token ?? provider.refreshToken,
       expiresAt,
       scope: refreshed.scope ?? provider.scope,
+      email: provider.email,
     });
   },
 };

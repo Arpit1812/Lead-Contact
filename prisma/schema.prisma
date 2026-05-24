@@ -81,48 +81,52 @@ model Verification {
 }
 
 model Provider {
-  id           String    @id @default(cuid())
+  id           String     @id @default(cuid())
   userId       String
   name         String
+  email        String     @default("")
   accessToken  String?
   refreshToken String?
   expiresAt    DateTime?
   scope        String?
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
-  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  campaigns    Campaign[]
 
-  @@unique([userId, name])
+  @@unique([userId, name, email])
 }
 
 model Contact {
-  id           String     @id @default(cuid())
-  userId       String
-  name         String
-  email        String
-  company      String?
-  title        String?
-  phone        String?
+  id          String              @id @default(cuid())
+  userId      String
+  name        String
+  email       String
+  company     String?
+  title       String?
+  phone       String?
   customFields Json?
-  source       String
-  createdAt    DateTime   @default(now())
-  updatedAt    DateTime   @default(now()) @updatedAt
-  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
-  emailLogs    EmailLog[]
+  source      String
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @default(now()) @updatedAt
+  user        User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  emailLogs   EmailLog[]
+  enrollments ContactEnrollment[]
 }
 
 model Template {
-  id        String     @id @default(cuid())
-  userId    String
-  name      String
-  subject   String
-  body      String
-  variables Json?
-  isActive  Boolean    @default(true)
-  createdAt DateTime   @default(now())
-  updatedAt DateTime   @updatedAt
-  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
-  emailLogs EmailLog[]
+  id            String         @id @default(cuid())
+  userId        String
+  name          String
+  subject       String
+  body          String
+  variables     Json?
+  isActive      Boolean        @default(true)
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  emailLogs     EmailLog[]
+  campaignSteps CampaignStep[]
 }
 
 model Prompt {
@@ -140,33 +144,37 @@ model Prompt {
 }
 
 model Campaign {
-  id                  String         @id @default(cuid())
+  id                  String               @id @default(cuid())
   userId              String
   name                String
   csvSource           String?
   templateId          String?
   promptId            String?
-  status              String         @default("draft")
-  totalEmails         Int            @default(0)
-  processedEmails     Int            @default(0)
-  sentEmails          Int            @default(0)
-  failedEmails        Int            @default(0)
-  repliesCount        Int            @default(0)
+  status              String               @default("draft")
+  totalEmails         Int                  @default(0)
+  processedEmails     Int                  @default(0)
+  sentEmails          Int                  @default(0)
+  failedEmails        Int                  @default(0)
+  repliesCount        Int                  @default(0)
   triggerRunId        String?
   errorMessage        String?
-  autoReplyEnabled    Boolean        @default(true)
-  autoReplySubject    String         @default("Re: {{original_subject}}")
-  autoReplyBody       String         @default("Thank you for your reply!")
-  maxRepliesPerThread Int            @default(3)
-  inviteUrl           String?        @map("invite_url")
+  providerId          String?
+  provider            Provider?            @relation(fields: [providerId], references: [id], onDelete: SetNull)
+  autoReplyEnabled    Boolean              @default(true)
+  autoReplySubject    String               @default("Re: {{original_subject}}")
+  autoReplyBody       String               @default("Thank you for your reply!")
+  maxRepliesPerThread Int                  @default(3)
+  inviteUrl           String?              @map("invite_url")
   startedAt           DateTime?
   completedAt         DateTime?
-  createdAt           DateTime       @default(now())
-  updatedAt           DateTime       @updatedAt
-  user                User           @relation(fields: [userId], references: [id], onDelete: Cascade)
-  prompt              Prompt?        @relation(fields: [promptId], references: [id], onDelete: SetNull)
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
+  user                User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  prompt              Prompt?              @relation(fields: [promptId], references: [id], onDelete: SetNull)
   logs                EmailLog[]
   conversations       Conversation[]
+  steps               CampaignStep[]
+  enrollments         ContactEnrollment[]
 }
 
 model EmailLog {
@@ -183,6 +191,8 @@ model EmailLog {
   gmailMessageId String?
   gmailThreadId  String?
   replyCount     Int            @default(0)
+  stepNumber     Int?
+  enrollmentId   String?
   sentAt         DateTime?
   createdAt      DateTime       @default(now())
   user           User           @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -250,4 +260,41 @@ model CalendarConnection {
   calToolsEnabled Boolean  @default(true)
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
+}
+
+model CampaignStep {
+  id         String    @id @default(cuid())
+  campaignId String
+  stepNumber Int
+  delayDays  Int       @default(0)
+  channel    String    @default("email")
+  templateId String?
+  config     Json?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+  campaign   Campaign  @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  template   Template? @relation(fields: [templateId], references: [id], onDelete: SetNull)
+
+  @@unique([campaignId, stepNumber])
+  @@index([campaignId])
+}
+
+model ContactEnrollment {
+  id            String    @id @default(cuid())
+  campaignId    String
+  contactId     String
+  currentStep   Int       @default(1)
+  nextStepAt    DateTime?
+  gmailThreadId String?
+  status        String    @default("active")
+  exitedAt      DateTime?
+  exitReason    String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  campaign      Campaign  @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  contact       Contact   @relation(fields: [contactId], references: [id], onDelete: Cascade)
+
+  @@unique([campaignId, contactId])
+  @@index([status, nextStepAt])
+  @@index([campaignId])
 }

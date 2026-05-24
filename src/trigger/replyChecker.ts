@@ -21,6 +21,9 @@ interface Campaign {
     prompt_text?: string;
     cal_tools_enabled?: boolean;
     invite_url?: string;
+    access_token?: string | null;
+    refresh_token?: string | null;
+    token_expiry?: string | null;
 }
 
 interface Conversation {
@@ -51,17 +54,24 @@ export const scheduledReplyChecker = schedules.task({
 
             for (const userData of usersWithCampaigns) {
                 try {
-                    const tokenInfo = await getValidAccessToken(
-                        { accessToken: userData.access_token, refreshToken: userData.refresh_token, tokenExpiry: userData.token_expiry },
-                        process.env.GOOGLE_CLIENT_ID!,
-                        process.env.GOOGLE_CLIENT_SECRET!
-                    );
-
                     const campaigns = await fetchAutoReplyCampaigns(userData.user_id);
                     for (const campaign of campaigns) {
-                        const { replies, autoReplies } = await checkCampaignReplies(tokenInfo.token, campaign);
-                        totalReplies += replies;
-                        totalAutoReplies += autoReplies;
+                        try {
+                            // Use campaign-level provider token if available, fall back to user-level
+                            const tokenSource = campaign.access_token
+                                ? { accessToken: campaign.access_token, refreshToken: campaign.refresh_token ?? undefined, tokenExpiry: campaign.token_expiry ?? undefined }
+                                : { accessToken: userData.access_token, refreshToken: userData.refresh_token, tokenExpiry: userData.token_expiry };
+                            const tokenInfo = await getValidAccessToken(
+                                tokenSource,
+                                process.env.GOOGLE_CLIENT_ID!,
+                                process.env.GOOGLE_CLIENT_SECRET!
+                            );
+                            const { replies, autoReplies } = await checkCampaignReplies(tokenInfo.token, campaign);
+                            totalReplies += replies;
+                            totalAutoReplies += autoReplies;
+                        } catch (err: any) {
+                            console.error(`Error checking campaign ${campaign.id}:`, err.message);
+                        }
                     }
                 } catch (err: any) {
                     console.error(`Error checking user ${userData.user_id}:`, err.message);
@@ -137,6 +147,7 @@ async function checkCampaignReplies(accessToken: string, campaign: Campaign): Pr
                     sent_at: internalDate.toISOString(),
                 });
                 console.log(`[reply] Recorded reply from ${conversation.contact_email}`);
+                await exitEnrollment(campaign.id, conversation.contact_email);
 
                 if (!campaign.auto_reply_enabled) { console.log(`[reply] Auto-reply disabled for campaign ${campaign.id}, skipping`); continue; }
                 if (conversation.auto_replies_sent >= campaign.max_replies_per_thread) { console.log(`[reply] Max replies (${campaign.max_replies_per_thread}) reached for ${conversation.contact_email}, skipping`); continue; }
@@ -264,6 +275,16 @@ async function recordReply(data: {
             body: JSON.stringify(data),
         });
     } catch (err) { console.error("Error recording reply:", err); }
+}
+
+async function exitEnrollment(campaignId: string, contactEmail: string) {
+    try {
+        await fetch(`${BACKEND_URL}/api/internal/exit-enrollment`, {
+            method: "POST",
+            headers: internalHeaders,
+            body: JSON.stringify({ campaign_id: campaignId, contact_email: contactEmail, reason: "replied" }),
+        });
+    } catch (err) { console.error("Error exiting enrollment:", err); }
 }
 
 async function recordAutoReply(data: {

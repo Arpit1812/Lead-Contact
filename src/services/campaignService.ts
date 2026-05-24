@@ -8,6 +8,8 @@ import { templateRepository } from "../repositories/templateRepository";
 import { gmailTokenService } from "./gmailTokenService";
 import { contactTemplateValues, renderTemplate } from "../utils/template";
 import { HttpError } from "../utils/http";
+import { prisma } from "../db";
+import { internalWorkerService } from "./internalWorkerService";
 
 function serializeCampaign(campaign: Awaited<ReturnType<typeof campaignRepository.create>>) {
   return {
@@ -57,127 +59,68 @@ function serializeLog(log: Awaited<ReturnType<typeof campaignRepository.log>>) {
 export const campaignService = {
   async send(
     userId: string,
-    input: { csv_source: string; template_id: string; prompt_id?: string | null; name?: string | null; invite_url?: string | null; auto_reply_enabled?: boolean; max_replies_per_thread?: number },
+    input: {
+      csv_source: string;
+      steps: { step_number: number; delay_days: number; channel: string; template_id: string }[];
+      provider_id?: string | null;
+      prompt_id?: string | null;
+      name?: string | null;
+      invite_url?: string | null;
+      auto_reply_enabled?: boolean;
+      max_replies_per_thread?: number;
+    },
   ) {
-    const template = await templateRepository.findOwned(userId, input.template_id);
-    if (!template) throw new HttpError(404, "Template not found");
+    if (!input.steps || input.steps.length === 0) throw new HttpError(400, "At least one step is required");
 
     const contacts = await contactRepository.findBySource(userId, input.csv_source);
     if (contacts.length === 0) throw new HttpError(400, "No contacts found for selected CSV source");
 
-    const provider = await gmailTokenService.getValidAccessToken(userId);
+    const provider = await gmailTokenService.getValidAccessToken(userId, input.provider_id);
+
     const campaign = await campaignRepository.create({
       userId,
       name: input.name ?? `${input.csv_source} campaign`,
       csvSource: input.csv_source,
-      templateId: input.template_id,
+      templateId: input.steps[0]?.template_id ?? null,
       promptId: input.prompt_id ?? null,
+      providerId: provider.id,
       inviteUrl: input.invite_url ?? null,
       autoReplyEnabled: input.auto_reply_enabled ?? false,
       maxRepliesPerThread: input.max_replies_per_thread ?? 3,
-      status: env.campaignDeliveryMode === "trigger" ? "queued" : "running",
+      status: "running",
       totalEmails: contacts.length,
-      startedAt: env.campaignDeliveryMode === "trigger" ? null : new Date(),
+      startedAt: new Date(),
     });
 
-    if (env.campaignDeliveryMode === "trigger") {
-      const trigger = await triggerClient.triggerCampaign({
+    // Create steps
+    await prisma.campaignStep.createMany({
+      data: input.steps.map((s) => ({
         campaignId: campaign.id,
-        userId,
-        csvSource: input.csv_source,
-        templateId: input.template_id,
-        accessToken: provider.accessToken!,
-        refreshToken: provider.refreshToken,
-        tokenExpiry: provider.expiresAt?.toISOString() ?? null,
-        backendUrl: env.backendUrl,
-      });
-      if (trigger.runId) {
-        await campaignRepository.update(campaign.id, { triggerRunId: trigger.runId });
-      }
-      return {
-        success: true,
-        message: "Campaign queued successfully",
-        campaign_id: campaign.id,
-        total: contacts.length,
-        trigger_run_id: trigger.runId ?? null,
-      };
-    }
+        stepNumber: s.step_number,
+        delayDays: s.delay_days,
+        channel: s.channel,
+        templateId: s.template_id || null,
+      })),
+    });
 
-    let sentCount = 0;
-    let failedCount = 0;
-    let firstFailureMessage: string | null = null;
-
-    for (const contact of contacts) {
-      const values = contactTemplateValues(contact);
-      const subject = renderTemplate(template.subject, values);
-      const body = renderTemplate(template.body, values);
-      try {
-        const result = await gmailClient.sendHtmlEmail(provider.accessToken!, contact.email, subject, body);
-        sentCount += 1;
-        const log = await campaignRepository.log({
-          userId,
-          campaignId: campaign.id,
-          contactId: contact.id,
-          templateId: template.id,
-          toEmail: contact.email,
-          subject,
-          body,
-          status: "sent",
-          sentAt: new Date(),
-          gmailMessageId: result.id ?? null,
-          gmailThreadId: result.threadId ?? null,
-        });
-        if (result.threadId) {
-          await conversationRepository.upsertConversation({
-            userId,
-            campaignId: campaign.id,
-            emailLogId: log.id,
-            contactEmail: contact.email,
-            gmailThreadId: result.threadId,
-            subject,
-            lastMessageAt: log.sentAt,
-          });
-        }
-      } catch (error) {
-        failedCount += 1;
-        const failureMessage = error instanceof Error ? error.message : "Unknown Gmail send error";
-        if (!firstFailureMessage) {
-          firstFailureMessage = failureMessage;
-        }
-        await campaignRepository.log({
-          userId,
-          campaignId: campaign.id,
-          contactId: contact.id,
-          templateId: template.id,
-          toEmail: contact.email,
-          subject,
-          body,
-          status: "failed",
-          errorMessage: failureMessage,
-        });
-      }
-    }
-
-    const updated = await campaignRepository.update(campaign.id, {
-      status: failedCount === contacts.length ? "failed" : "completed",
-      processedEmails: contacts.length,
-      sentEmails: sentCount,
-      failedEmails: failedCount,
-      errorMessage: failedCount > 0 ? firstFailureMessage : null,
-      completedAt: new Date(),
+    // Enroll all contacts — step 1 fires immediately (nextStepAt = now)
+    await prisma.contactEnrollment.createMany({
+      data: contacts.map((c) => ({
+        campaignId: campaign.id,
+        contactId: c.id,
+        currentStep: 1,
+        nextStepAt: new Date(),
+        status: "active",
+      })),
+      skipDuplicates: true,
     });
 
     return {
-      success: sentCount > 0,
-      message:
-        failedCount === 0
-          ? "Campaign sent successfully"
-          : `Campaign processed with failures (${sentCount}/${contacts.length} sent)`,
+      success: true,
+      message: "Campaign launched — sequence processor will begin sending shortly",
       campaign_id: campaign.id,
       total: contacts.length,
-      sent: sentCount,
-      failed: failedCount,
-      campaign: serializeCampaign(updated),
+      steps: input.steps.length,
     };
   },
 
@@ -293,6 +236,23 @@ export const campaignService = {
       page,
       page_size: pageSize,
     };
+  },
+
+  async steps(userId: string, campaignId: string) {
+    const campaign = await campaignRepository.findOwned(userId, campaignId);
+    if (!campaign) throw new HttpError(404, "Campaign not found");
+    const steps = await prisma.campaignStep.findMany({
+      where: { campaignId },
+      include: { template: { select: { id: true, name: true } } },
+      orderBy: { stepNumber: "asc" },
+    });
+    return { steps };
+  },
+
+  async enrollmentStats(userId: string, campaignId: string) {
+    const campaign = await campaignRepository.findOwned(userId, campaignId);
+    if (!campaign) throw new HttpError(404, "Campaign not found");
+    return internalWorkerService.enrollmentStats(campaignId);
   },
 
   async conversationDetail(userId: string, campaignId: string, conversationId: string) {

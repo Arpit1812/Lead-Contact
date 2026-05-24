@@ -17,3 +17,5 @@ campaignRouter.put("/campaigns/:campaign_id/auto-reply", u, campaignController.u
 campaignRouter.post("/campaigns/:campaign_id/auto-reply", u, campaignController.queueAutoReply);
 campaignRouter.get("/campaigns/:campaign_id/conversations", u, campaignController.conversations);
 campaignRouter.get("/campaigns/:campaign_id/conversations/:conversation_id", u, campaignController.conversationDetail);
+campaignRouter.get("/campaigns/:campaign_id/steps", u, campaignController.steps);
+campaignRouter.get("/campaigns/:campaign_id/enrollments", u, campaignController.enrollments);
