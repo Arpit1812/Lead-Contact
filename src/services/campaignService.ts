@@ -1,6 +1,5 @@
 import { env } from "../config/env";
 import { gmailClient } from "../integrations/gmailClient";
-import { triggerClient } from "../integrations/triggerClient";
 import { campaignRepository } from "../repositories/campaignRepository";
 import { contactRepository } from "../repositories/contactRepository";
 import { conversationRepository } from "../repositories/conversationRepository";

@@ -349,8 +349,7 @@ export const internalWorkerService = {
       where: { id: input.enrollment_id },
       data: {
         currentStep: nextStep ? nextStep.stepNumber : input.step_number,
-        // TEST MODE: using 60000 (1 min per delay unit) instead of 86400000 (1 day) — revert before prod
-        nextStepAt: nextStep ? new Date(Date.now() + nextStep.delayDays * 60000) : null,
+        nextStepAt: nextStep ? new Date(Date.now() + nextStep.delayDays * 86400000) : null,
         status: nextStep ? "active" : "completed",
         gmailThreadId: input.gmail_thread_id ?? enrollment.gmailThreadId ?? undefined,
         updatedAt: new Date(),

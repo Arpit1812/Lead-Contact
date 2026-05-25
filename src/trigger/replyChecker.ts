@@ -42,7 +42,7 @@ const internalHeaders = { "Content-Type": "application/json", "X-Internal-Secret
 
 export const scheduledReplyChecker = schedules.task({
     id: "scheduled-reply-checker",
-    cron: "* * * * *",
+    cron: "*/5 * * * *",
     run: async () => {
         console.log("Starting scheduled reply check...");
         let totalReplies = 0;
