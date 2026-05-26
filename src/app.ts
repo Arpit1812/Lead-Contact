@@ -27,7 +27,10 @@ app.use(
   }),
 );
 if (process.env.NODE_ENV !== "test") {
-  app.all("/api/auth/*splat", async (req, res) => {
+  app.all("/api/auth/*splat", cors({
+    origin: [env.frontendUrl, "http://localhost:3000"].filter(Boolean),
+    credentials: true,
+  }), async (req, res) => {
     const { toNodeHandler } = await import("better-auth/node");
     return toNodeHandler(auth)(req, res);
   });
