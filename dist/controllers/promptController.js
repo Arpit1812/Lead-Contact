@@ -57,7 +57,15 @@ exports.promptController = {
     async test(req, res) {
         try {
             const body = zod_1.z
-                .object({ user_message: zod_1.z.string().optional(), prompt_text: zod_1.z.string().optional(), cal_tools_enabled: zod_1.z.boolean().optional() })
+                .object({
+                user_message: zod_1.z.string().optional(),
+                prompt_text: zod_1.z.string().optional(),
+                cal_tools_enabled: zod_1.z.boolean().optional(),
+                invite_url: zod_1.z.string().optional(),
+                conversation_history: zod_1.z
+                    .array(zod_1.z.object({ role: zod_1.z.string(), content: zod_1.z.string() }))
+                    .optional(),
+            })
                 .parse(req.body ?? {});
             res.json(await promptService_1.promptService.test(req.userId, body));
         }

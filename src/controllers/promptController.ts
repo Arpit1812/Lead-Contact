@@ -61,7 +61,15 @@ export const promptController = {
   async test(req: UserRequest, res: Response) {
     try {
       const body = z
-        .object({ user_message: z.string().optional(), prompt_text: z.string().optional(), cal_tools_enabled: z.boolean().optional() })
+        .object({
+          user_message: z.string().optional(),
+          prompt_text: z.string().optional(),
+          cal_tools_enabled: z.boolean().optional(),
+          invite_url: z.string().optional(),
+          conversation_history: z
+            .array(z.object({ role: z.string(), content: z.string() }))
+            .optional(),
+        })
         .parse(req.body ?? {});
       res.json(await promptService.test(req.userId!, body));
     } catch (error) {

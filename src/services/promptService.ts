@@ -91,9 +91,21 @@ export const promptService = {
     return { success: true };
   },
 
-  async test(userId: string, input: { user_message?: string; prompt_text?: string; cal_tools_enabled?: boolean; invite_url?: string }) {
+  async test(userId: string, input: { user_message?: string; prompt_text?: string; cal_tools_enabled?: boolean; invite_url?: string; conversation_history?: { role: string; content: string }[] }) {
     const userMessage = input.user_message ?? "Hello";
     const promptText = input.prompt_text ?? SYSTEM_DEFAULT_PROMPT;
+
+    // Map the playground's [{role, content}] turns to the agent's history shape so
+    // the AI can see prior turns. "assistant" = the AI's own messages (outbound),
+    // "user" = the contact's replies (inbound). The latest message is sent separately.
+    const conversationHistory = (input.conversation_history ?? [])
+      .filter((m) => m.role === "user" || m.role === "assistant")
+      .map((m) => ({
+        direction: (m.role === "assistant" ? "outbound" : "inbound") as "inbound" | "outbound",
+        subject: "AI Playground Test",
+        body: m.content,
+        isAutoReply: m.role === "assistant",
+      }));
 
     if (!env.googleGenerativeAiApiKey) {
       return {
@@ -115,7 +127,7 @@ export const promptService = {
       userId,
       replySubject: "AI Playground Test",
       replyBody: userMessage,
-      conversationHistory: [],
+      conversationHistory,
       campaignContext: "AI Playground test",
       customPrompt: promptText,
       calToolsEnabled,
