@@ -53,5 +53,16 @@ export const auth = betterAuth({
   socialProviders,
   advanced: {
     useSecureCookies: process.env.NODE_ENV === "production",
+    crossSubdomainCookies: {
+      enabled: false,
+    },
+    cookies: {
+      state_cookie: {
+        attributes: {
+          sameSite: "none",
+          secure: true,
+        },
+      },
+    },
   },
 });
