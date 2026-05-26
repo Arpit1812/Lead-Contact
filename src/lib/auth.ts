@@ -14,6 +14,7 @@ function requireEnv(name: "DATABASE_URL" | "BETTER_AUTH_SECRET"): string {
 
 const databaseUrl = requireEnv("DATABASE_URL");
 const secret = requireEnv("BETTER_AUTH_SECRET");
+const isProduction = process.env.NODE_ENV === "production";
 
 const trustedOrigins = Array.from(
   new Set([
@@ -52,17 +53,14 @@ export const auth = betterAuth({
   },
   socialProviders,
   advanced: {
-    useSecureCookies: process.env.NODE_ENV === "production",
-    crossSubdomainCookies: {
-      enabled: false,
-    },
-    cookies: {
-      state_cookie: {
-        attributes: {
-          sameSite: "none",
-          secure: true,
-        },
-      },
-    },
+    useSecureCookies: isProduction,
+    // Frontend (Vercel) and backend (Render) are on different domains, so every
+    // auth cookie — the OAuth `state` cookie and the `session_token` — must be
+    // SameSite=None;Secure to survive the cross-site OAuth round-trip and stay
+    // attached to subsequent API calls. SameSite=Lax (the default) silently
+    // drops the state cookie on the Google->backend callback => state_mismatch.
+    defaultCookieAttributes: isProduction
+      ? { sameSite: "none", secure: true }
+      : undefined,
   },
 });
