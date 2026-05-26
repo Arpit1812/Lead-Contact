@@ -9,7 +9,7 @@ const internalHeaders = { "Content-Type": "application/json", "X-Internal-Secret
 
 export const sequenceProcessor = schedules.task({
   id: "sequence-processor",
-  cron: "*/15 * * * *",
+  cron: "*/30 * * * *",
   run: async () => {
     console.log("Starting sequence processor...");
     const { enrollments } = await fetchDueEnrollments();
