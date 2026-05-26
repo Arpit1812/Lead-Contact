@@ -15,6 +15,7 @@ function requireEnv(name) {
 }
 const databaseUrl = requireEnv("DATABASE_URL");
 const secret = requireEnv("BETTER_AUTH_SECRET");
+const isProduction = process.env.NODE_ENV === "production";
 const trustedOrigins = Array.from(new Set([
     env_1.env.frontendUrl,
     env_1.env.backendUrl,
@@ -45,7 +46,26 @@ exports.auth = (0, better_auth_1.betterAuth)({
         enabled: true,
     },
     socialProviders,
+    account: {
+        // Frontend (Vercel) and backend (Render) are unrelated domains, so the
+        // OAuth `state` cookie is a third-party cookie that modern browsers refuse
+        // to store — making the cookie cross-check impossible and causing
+        // `state_mismatch`. We use the database state strategy (the default here,
+        // since a DB is configured): the random `state` is persisted server-side in
+        // the verification table and matched on callback, which is the real CSRF
+        // protection and needs no cookie. skipStateCookieCheck drops the redundant
+        // cookie leg of that check.
+        skipStateCookieCheck: true,
+    },
     advanced: {
-        useSecureCookies: process.env.NODE_ENV === "production",
+        useSecureCookies: isProduction,
+        // Frontend (Vercel) and backend (Render) are on different domains, so every
+        // auth cookie — the OAuth `state` cookie and the `session_token` — must be
+        // SameSite=None;Secure to survive the cross-site OAuth round-trip and stay
+        // attached to subsequent API calls. SameSite=Lax (the default) silently
+        // drops the state cookie on the Google->backend callback => state_mismatch.
+        defaultCookieAttributes: isProduction
+            ? { sameSite: "none", secure: true }
+            : undefined,
     },
 });

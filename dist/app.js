@@ -56,14 +56,25 @@ const userRoutes_1 = require("./routes/userRoutes");
 dotenv_1.default.config();
 exports.app = (0, express_1.default)();
 exports.app.use((0, cors_1.default)({
-    origin: [env_1.env.frontendUrl, "http://localhost:3000"].filter(Boolean),
+    origin: [env_1.env.frontendUrl, "https://lead-contact-frontend.vercel.app", "http://localhost:3000"].filter(Boolean),
     credentials: true,
 }));
 if (process.env.NODE_ENV !== "test") {
-    exports.app.all("/api/auth/*splat", (0, cors_1.default)({
-        origin: [env_1.env.frontendUrl, "http://localhost:3000"].filter(Boolean),
-        credentials: true,
-    }), async (req, res) => {
+    const allowedOrigins = [env_1.env.frontendUrl, "https://lead-contact-frontend.vercel.app", "http://localhost:3000"].filter(Boolean);
+    exports.app.all("/api/auth/*splat", (req, res, next) => {
+        const origin = req.headers.origin;
+        if (origin && allowedOrigins.includes(origin)) {
+            res.setHeader("Access-Control-Allow-Origin", origin);
+            res.setHeader("Access-Control-Allow-Credentials", "true");
+            res.setHeader("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS");
+            res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
+        }
+        if (req.method === "OPTIONS") {
+            res.status(204).end();
+            return;
+        }
+        next();
+    }, async (req, res) => {
         const { toNodeHandler } = await Promise.resolve().then(() => __importStar(require("better-auth/node")));
         return toNodeHandler(auth_1.auth)(req, res);
     });
