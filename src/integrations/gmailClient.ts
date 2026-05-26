@@ -12,6 +12,14 @@ export type GmailSendResult = {
   threadId?: string;
 };
 
+/** Thrown when Google rejects the refresh token (expired/revoked) and the user must re-authorize. */
+export class GmailReauthRequiredError extends Error {
+  constructor(message = "Gmail authorization expired or was revoked") {
+    super(message);
+    this.name = "GmailReauthRequiredError";
+  }
+}
+
 function toBase64Url(input: string): string {
   return Buffer.from(input)
     .toString("base64")
@@ -34,7 +42,12 @@ export class GmailClient {
     });
 
     if (!response.ok) {
-      throw new Error(`Gmail token refresh failed: ${response.status} ${await response.text()}`);
+      const text = await response.text();
+      // Google returns 400 invalid_grant when the refresh token is expired or revoked.
+      if (response.status === 400 && text.includes("invalid_grant")) {
+        throw new GmailReauthRequiredError();
+      }
+      throw new Error(`Gmail token refresh failed: ${response.status} ${text}`);
     }
 
     return (await response.json()) as GmailTokenResponse;

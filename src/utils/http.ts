@@ -4,6 +4,7 @@ export class HttpError extends Error {
   constructor(
     public status: number,
     message: string,
+    public code?: string,
   ) {
     super(message);
   }
@@ -11,7 +12,9 @@ export class HttpError extends Error {
 
 export function sendError(res: Response, error: unknown): void {
   if (error instanceof HttpError) {
-    res.status(error.status).json({ detail: error.message });
+    const body: { detail: string; code?: string } = { detail: error.message };
+    if (error.code) body.code = error.code;
+    res.status(error.status).json(body);
     return;
   }
   throw error;
