@@ -52,6 +52,17 @@ export const auth = betterAuth({
     enabled: true,
   },
   socialProviders,
+  account: {
+    // Frontend (Vercel) and backend (Render) are unrelated domains, so the
+    // OAuth `state` cookie is a third-party cookie that modern browsers refuse
+    // to store — making the cookie cross-check impossible and causing
+    // `state_mismatch`. We use the database state strategy (the default here,
+    // since a DB is configured): the random `state` is persisted server-side in
+    // the verification table and matched on callback, which is the real CSRF
+    // protection and needs no cookie. skipStateCookieCheck drops the redundant
+    // cookie leg of that check.
+    skipStateCookieCheck: true,
+  },
   advanced: {
     useSecureCookies: isProduction,
     // Frontend (Vercel) and backend (Render) are on different domains, so every
