@@ -8,7 +8,21 @@ exports.campaignController = {
     async send(req, res) {
         try {
             const body = zod_1.z
-                .object({ csv_source: zod_1.z.string(), template_id: zod_1.z.string(), prompt_id: zod_1.z.string().nullable().optional(), name: zod_1.z.string().optional() })
+                .object({
+                csv_source: zod_1.z.string(),
+                steps: zod_1.z.array(zod_1.z.object({
+                    step_number: zod_1.z.number(),
+                    delay_days: zod_1.z.number().min(0),
+                    channel: zod_1.z.string().default("email"),
+                    template_id: zod_1.z.string(),
+                })).min(1),
+                provider_id: zod_1.z.string().nullable().optional(),
+                prompt_id: zod_1.z.string().nullable().optional(),
+                name: zod_1.z.string().optional(),
+                auto_reply_enabled: zod_1.z.boolean().optional(),
+                max_replies_per_thread: zod_1.z.number().optional(),
+                invite_url: zod_1.z.string().nullable().optional(),
+            })
                 .parse(req.body);
             res.json(await campaignService_1.campaignService.send(req.userId, body));
         }
@@ -108,6 +122,22 @@ exports.campaignController = {
     async conversationDetail(req, res) {
         try {
             res.json(await campaignService_1.campaignService.conversationDetail(req.userId, String(req.params.campaign_id), String(req.params.conversation_id)));
+        }
+        catch (error) {
+            (0, http_1.sendError)(res, error);
+        }
+    },
+    async steps(req, res) {
+        try {
+            res.json(await campaignService_1.campaignService.steps(req.userId, String(req.params.campaign_id)));
+        }
+        catch (error) {
+            (0, http_1.sendError)(res, error);
+        }
+    },
+    async enrollments(req, res) {
+        try {
+            res.json(await campaignService_1.campaignService.enrollmentStats(req.userId, String(req.params.campaign_id)));
         }
         catch (error) {
             (0, http_1.sendError)(res, error);

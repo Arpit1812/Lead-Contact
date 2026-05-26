@@ -40,6 +40,7 @@ exports.app = void 0;
 const cors_1 = __importDefault(require("cors"));
 const dotenv_1 = __importDefault(require("dotenv"));
 const express_1 = __importDefault(require("express"));
+const env_1 = require("./config/env");
 const zod_1 = require("zod");
 const auth_1 = require("./auth");
 const authRoutes_1 = require("./routes/authRoutes");
@@ -51,15 +52,18 @@ const campaignRoutes_1 = require("./routes/campaignRoutes");
 const calendarRoutes_1 = require("./routes/calendarRoutes");
 const internalRoutes_1 = require("./routes/internalRoutes");
 const triggerWebhooks_1 = require("./webhooks/triggerWebhooks");
-const user_1 = require("./user");
+const userRoutes_1 = require("./routes/userRoutes");
 dotenv_1.default.config();
 exports.app = (0, express_1.default)();
 exports.app.use((0, cors_1.default)({
-    origin: ["http://localhost:3000"],
+    origin: [env_1.env.frontendUrl, "http://localhost:3000"].filter(Boolean),
     credentials: true,
 }));
 if (process.env.NODE_ENV !== "test") {
-    exports.app.all("/api/auth/*splat", async (req, res) => {
+    exports.app.all("/api/auth/*splat", (0, cors_1.default)({
+        origin: [env_1.env.frontendUrl, "http://localhost:3000"].filter(Boolean),
+        credentials: true,
+    }), async (req, res) => {
         const { toNodeHandler } = await Promise.resolve().then(() => __importStar(require("better-auth/node")));
         return toNodeHandler(auth_1.auth)(req, res);
     });
@@ -71,12 +75,6 @@ exports.app.get("/", (_req, res) => {
 exports.app.get("/health", (_req, res) => {
     res.json({ status: "healthy" });
 });
-exports.app.get("/api/me", async (req, res) => {
-    const session = await auth_1.auth.api.getSession({ headers: (0, user_1.requestHeaders)(req) });
-    if (!session)
-        return res.status(401).json({ detail: "Unauthorized" });
-    res.json({ user: session.user, session: session.session });
-});
 exports.app.use("/api", authRoutes_1.authRouter);
 exports.app.use("/api", providerRoutes_1.providerRouter);
 exports.app.use("/api", contactRoutes_1.contactRouter);
@@ -85,6 +83,7 @@ exports.app.use("/api", promptRoutes_1.promptRouter);
 exports.app.use("/api", campaignRoutes_1.campaignRouter);
 exports.app.use("/api", calendarRoutes_1.calendarRouter);
 exports.app.use("/api", internalRoutes_1.internalRouter);
+exports.app.use("/api", userRoutes_1.userRouter);
 exports.app.use("/api", triggerWebhooks_1.triggerWebhookRouter);
 exports.app.use((err, _req, res, _next) => {
     if (err instanceof zod_1.ZodError) {

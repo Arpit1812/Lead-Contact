@@ -1,9 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.campaignService = void 0;
-const env_1 = require("../config/env");
-const gmailClient_1 = require("../integrations/gmailClient");
-const triggerClient_1 = require("../integrations/triggerClient");
 const campaignRepository_1 = require("../repositories/campaignRepository");
 const contactRepository_1 = require("../repositories/contactRepository");
 const conversationRepository_1 = require("../repositories/conversationRepository");
@@ -11,6 +8,8 @@ const templateRepository_1 = require("../repositories/templateRepository");
 const gmailTokenService_1 = require("./gmailTokenService");
 const template_1 = require("../utils/template");
 const http_1 = require("../utils/http");
+const db_1 = require("../db");
+const internalWorkerService_1 = require("./internalWorkerService");
 function serializeCampaign(campaign) {
     return {
         id: campaign.id,
@@ -32,6 +31,7 @@ function serializeCampaign(campaign) {
         auto_reply_subject: campaign.autoReplySubject,
         auto_reply_body: campaign.autoReplyBody,
         max_replies_per_thread: campaign.maxRepliesPerThread,
+        invite_url: campaign.inviteUrl ?? null,
         prompt_id: campaign.promptId ?? "",
     };
 }
@@ -55,117 +55,53 @@ function serializeLog(log) {
 }
 exports.campaignService = {
     async send(userId, input) {
-        const template = await templateRepository_1.templateRepository.findOwned(userId, input.template_id);
-        if (!template)
-            throw new http_1.HttpError(404, "Template not found");
+        if (!input.steps || input.steps.length === 0)
+            throw new http_1.HttpError(400, "At least one step is required");
         const contacts = await contactRepository_1.contactRepository.findBySource(userId, input.csv_source);
         if (contacts.length === 0)
             throw new http_1.HttpError(400, "No contacts found for selected CSV source");
-        const provider = await gmailTokenService_1.gmailTokenService.getValidAccessToken(userId);
+        const provider = await gmailTokenService_1.gmailTokenService.getValidAccessToken(userId, input.provider_id);
         const campaign = await campaignRepository_1.campaignRepository.create({
             userId,
             name: input.name ?? `${input.csv_source} campaign`,
             csvSource: input.csv_source,
-            templateId: input.template_id,
+            templateId: input.steps[0]?.template_id ?? null,
             promptId: input.prompt_id ?? null,
-            status: env_1.env.campaignDeliveryMode === "trigger" ? "queued" : "running",
+            providerId: provider.id,
+            inviteUrl: input.invite_url ?? null,
+            autoReplyEnabled: input.auto_reply_enabled ?? false,
+            maxRepliesPerThread: input.max_replies_per_thread ?? 3,
+            status: "running",
             totalEmails: contacts.length,
-            startedAt: env_1.env.campaignDeliveryMode === "trigger" ? null : new Date(),
+            startedAt: new Date(),
         });
-        if (env_1.env.campaignDeliveryMode === "trigger") {
-            const trigger = await triggerClient_1.triggerClient.triggerCampaign({
+        // Create steps
+        await db_1.prisma.campaignStep.createMany({
+            data: input.steps.map((s) => ({
                 campaignId: campaign.id,
-                userId,
-                csvSource: input.csv_source,
-                templateId: input.template_id,
-                accessToken: provider.accessToken,
-                refreshToken: provider.refreshToken,
-                tokenExpiry: provider.expiresAt?.toISOString() ?? null,
-                backendUrl: env_1.env.backendUrl,
-            });
-            if (trigger.runId) {
-                await campaignRepository_1.campaignRepository.update(campaign.id, { triggerRunId: trigger.runId });
-            }
-            return {
-                success: true,
-                message: "Campaign queued successfully",
-                campaign_id: campaign.id,
-                total: contacts.length,
-                trigger_run_id: trigger.runId ?? null,
-            };
-        }
-        let sentCount = 0;
-        let failedCount = 0;
-        let firstFailureMessage = null;
-        for (const contact of contacts) {
-            const values = (0, template_1.contactTemplateValues)(contact);
-            const subject = (0, template_1.renderTemplate)(template.subject, values);
-            const body = (0, template_1.renderTemplate)(template.body, values);
-            try {
-                const result = await gmailClient_1.gmailClient.sendHtmlEmail(provider.accessToken, contact.email, subject, body);
-                sentCount += 1;
-                const log = await campaignRepository_1.campaignRepository.log({
-                    userId,
-                    campaignId: campaign.id,
-                    contactId: contact.id,
-                    templateId: template.id,
-                    toEmail: contact.email,
-                    subject,
-                    body,
-                    status: "sent",
-                    sentAt: new Date(),
-                    gmailMessageId: result.id ?? null,
-                    gmailThreadId: result.threadId ?? null,
-                });
-                if (result.threadId) {
-                    await conversationRepository_1.conversationRepository.upsertConversation({
-                        userId,
-                        campaignId: campaign.id,
-                        emailLogId: log.id,
-                        contactEmail: contact.email,
-                        gmailThreadId: result.threadId,
-                        subject,
-                        lastMessageAt: log.sentAt,
-                    });
-                }
-            }
-            catch (error) {
-                failedCount += 1;
-                const failureMessage = error instanceof Error ? error.message : "Unknown Gmail send error";
-                if (!firstFailureMessage) {
-                    firstFailureMessage = failureMessage;
-                }
-                await campaignRepository_1.campaignRepository.log({
-                    userId,
-                    campaignId: campaign.id,
-                    contactId: contact.id,
-                    templateId: template.id,
-                    toEmail: contact.email,
-                    subject,
-                    body,
-                    status: "failed",
-                    errorMessage: failureMessage,
-                });
-            }
-        }
-        const updated = await campaignRepository_1.campaignRepository.update(campaign.id, {
-            status: failedCount === contacts.length ? "failed" : "completed",
-            processedEmails: contacts.length,
-            sentEmails: sentCount,
-            failedEmails: failedCount,
-            errorMessage: failedCount > 0 ? firstFailureMessage : null,
-            completedAt: new Date(),
+                stepNumber: s.step_number,
+                delayDays: s.delay_days,
+                channel: s.channel,
+                templateId: s.template_id || null,
+            })),
+        });
+        // Enroll all contacts — step 1 fires immediately (nextStepAt = now)
+        await db_1.prisma.contactEnrollment.createMany({
+            data: contacts.map((c) => ({
+                campaignId: campaign.id,
+                contactId: c.id,
+                currentStep: 1,
+                nextStepAt: new Date(),
+                status: "active",
+            })),
+            skipDuplicates: true,
         });
         return {
-            success: sentCount > 0,
-            message: failedCount === 0
-                ? "Campaign sent successfully"
-                : `Campaign processed with failures (${sentCount}/${contacts.length} sent)`,
+            success: true,
+            message: "Campaign launched — sequence processor will begin sending shortly",
             campaign_id: campaign.id,
             total: contacts.length,
-            sent: sentCount,
-            failed: failedCount,
-            campaign: serializeCampaign(updated),
+            steps: input.steps.length,
         };
     },
     async list(userId, page, pageSize, status) {
@@ -232,6 +168,7 @@ exports.campaignService = {
             body: campaign.autoReplyBody,
             max_replies: campaign.maxRepliesPerThread,
             max_replies_per_thread: campaign.maxRepliesPerThread,
+            invite_url: campaign.inviteUrl ?? null,
             prompt_id: campaign.promptId ?? "",
         };
     },
@@ -245,6 +182,7 @@ exports.campaignService = {
             autoReplyBody: input.body ?? campaign.autoReplyBody,
             maxRepliesPerThread: input.max_replies ?? campaign.maxRepliesPerThread,
             promptId: input.prompt_id === "" ? null : input.prompt_id,
+            inviteUrl: input.invite_url === "" ? null : (input.invite_url ?? campaign.inviteUrl),
         });
         return this.getAutoReply(userId, updated.id);
     },
@@ -267,6 +205,23 @@ exports.campaignService = {
             page,
             page_size: pageSize,
         };
+    },
+    async steps(userId, campaignId) {
+        const campaign = await campaignRepository_1.campaignRepository.findOwned(userId, campaignId);
+        if (!campaign)
+            throw new http_1.HttpError(404, "Campaign not found");
+        const steps = await db_1.prisma.campaignStep.findMany({
+            where: { campaignId },
+            include: { template: { select: { id: true, name: true } } },
+            orderBy: { stepNumber: "asc" },
+        });
+        return { steps };
+    },
+    async enrollmentStats(userId, campaignId) {
+        const campaign = await campaignRepository_1.campaignRepository.findOwned(userId, campaignId);
+        if (!campaign)
+            throw new http_1.HttpError(404, "Campaign not found");
+        return internalWorkerService_1.internalWorkerService.enrollmentStats(campaignId);
     },
     async conversationDetail(userId, campaignId, conversationId) {
         const conversation = await conversationRepository_1.conversationRepository.findDetail(userId, campaignId, conversationId);

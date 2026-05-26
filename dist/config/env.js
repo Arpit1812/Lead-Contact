@@ -14,6 +14,7 @@ exports.env = {
     triggerApiKey: process.env.TRIGGER_API_KEY ?? "",
     triggerApiUrl: process.env.TRIGGER_API_URL ?? "https://api.trigger.dev",
     triggerWebhookSecret: process.env.TRIGGER_WEBHOOK_SECRET ?? "",
+    internalSecret: process.env.INTERNAL_SECRET ?? "",
     campaignDeliveryMode: process.env.CAMPAIGN_DELIVERY_MODE ?? "inline",
 };
 function requireEnv(name) {

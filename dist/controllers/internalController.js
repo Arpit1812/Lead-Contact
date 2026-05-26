@@ -9,7 +9,7 @@ exports.internalController = {
         res.json(await internalWorkerService_1.internalWorkerService.createEmailLog(req.body));
     },
     async autoReplyCampaigns(req, res) {
-        res.json(await internalWorkerService_1.internalWorkerService.autoReplyCampaigns(String(req.query.user_id ?? req.userId ?? "")));
+        res.json(await internalWorkerService_1.internalWorkerService.autoReplyCampaigns(String(req.query.user_id ?? "")));
     },
     async conversations(req, res) {
         res.json(await internalWorkerService_1.internalWorkerService.conversations(String(req.params.campaign_id)));
@@ -27,7 +27,12 @@ exports.internalController = {
         res.json(await internalWorkerService_1.internalWorkerService.usersWithAutoReply());
     },
     async conversationHistory(req, res) {
-        res.json(await internalWorkerService_1.internalWorkerService.conversationHistory(String(req.params.conversation_id)));
+        try {
+            res.json(await internalWorkerService_1.internalWorkerService.conversationHistory(String(req.params.conversation_id)));
+        }
+        catch (error) {
+            (0, http_1.sendError)(res, error);
+        }
     },
     async calendarAvailability(req, res) {
         try {
@@ -39,7 +44,7 @@ exports.internalController = {
     },
     async bookMeeting(req, res) {
         try {
-            res.json(await calendarService_1.calendarService.book(String(req.body?.user_id ?? req.userId), req.body));
+            res.json(await calendarService_1.calendarService.book(String(req.body?.user_id), req.body));
         }
         catch (error) {
             (0, http_1.sendError)(res, error);

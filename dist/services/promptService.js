@@ -2,7 +2,8 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.promptService = exports.SYSTEM_DEFAULT_PROMPT = void 0;
 const calendarService_1 = require("./calendarService");
-const geminiClient_1 = require("../integrations/geminiClient");
+const replyAgent_1 = require("../trigger/replyAgent");
+const env_1 = require("../config/env");
 const promptRepository_1 = require("../repositories/promptRepository");
 const http_1 = require("../utils/http");
 exports.SYSTEM_DEFAULT_PROMPT = "You are a helpful outreach assistant. Draft concise, polite replies, answer questions clearly, and suggest booking a meeting when the contact shows interest.";
@@ -82,14 +83,36 @@ exports.promptService = {
     async test(userId, input) {
         const userMessage = input.user_message ?? "Hello";
         const promptText = input.prompt_text ?? exports.SYSTEM_DEFAULT_PROMPT;
-        const aiResponse = await geminiClient_1.geminiClient.generateReply(promptText, userMessage);
+        if (!env_1.env.googleGenerativeAiApiKey) {
+            return {
+                success: true,
+                ai_response: `Mock AI response: received "${userMessage}"`,
+                booking_url: null,
+                booking_id: null,
+                cal_tools_enabled: false,
+            };
+        }
         const calendarStatus = await calendarService_1.calendarService.status(userId);
+        const calToolsEnabled = input.cal_tools_enabled ?? calendarStatus.cal_tools_enabled;
+        const aiResponse = await (0, replyAgent_1.generateAIReply)({
+            originalSubject: "AI Playground Test",
+            contactEmail: "test@example.com",
+            contactName: "Test User",
+            userId,
+            replySubject: "AI Playground Test",
+            replyBody: userMessage,
+            conversationHistory: [],
+            campaignContext: "AI Playground test",
+            customPrompt: promptText,
+            calToolsEnabled,
+            inviteUrl: input.invite_url ?? undefined,
+        });
         return {
             success: true,
-            ai_response: aiResponse,
+            ai_response: aiResponse.body,
             booking_url: null,
             booking_id: null,
-            cal_tools_enabled: input.cal_tools_enabled ?? calendarStatus.cal_tools_enabled,
+            cal_tools_enabled: calToolsEnabled,
         };
     },
 };

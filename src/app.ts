@@ -22,15 +22,26 @@ export const app = express();
 
 app.use(
   cors({
-    origin: [env.frontendUrl, "http://localhost:3000"].filter(Boolean),
+    origin: [env.frontendUrl, "https://lead-contact-frontend.vercel.app", "http://localhost:3000"].filter(Boolean),
     credentials: true,
   }),
 );
 if (process.env.NODE_ENV !== "test") {
-  app.all("/api/auth/*splat", cors({
-    origin: [env.frontendUrl, "http://localhost:3000"].filter(Boolean),
-    credentials: true,
-  }), async (req, res) => {
+  const allowedOrigins = [env.frontendUrl, "https://lead-contact-frontend.vercel.app", "http://localhost:3000"].filter(Boolean);
+  app.all("/api/auth/*splat", (req, res, next) => {
+    const origin = req.headers.origin;
+    if (origin && allowedOrigins.includes(origin)) {
+      res.setHeader("Access-Control-Allow-Origin", origin);
+      res.setHeader("Access-Control-Allow-Credentials", "true");
+      res.setHeader("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS");
+      res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
+    }
+    if (req.method === "OPTIONS") {
+      res.status(204).end();
+      return;
+    }
+    next();
+  }, async (req, res) => {
     const { toNodeHandler } = await import("better-auth/node");
     return toNodeHandler(auth)(req, res);
   });

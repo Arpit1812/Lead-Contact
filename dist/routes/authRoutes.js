@@ -32,11 +32,7 @@ exports.authRouter.get("/providers/:provider/url", user_1.requireUser, (req, res
     authUrl.searchParams.set("access_type", "offline");
     authUrl.searchParams.set("prompt", "consent");
     authUrl.searchParams.set("state", state);
-    res.json({
-        auth_url: authUrl.toString(),
-        provider,
-        state,
-    });
+    res.json({ auth_url: authUrl.toString(), provider, state });
 });
 exports.authRouter.get("/oauth/callback/:provider", async (req, res) => {
     const provider = String(req.params.provider).toLowerCase();
@@ -51,7 +47,6 @@ exports.authRouter.get("/oauth/callback/:provider", async (req, res) => {
         return res.status(500).json({ detail: "Google OAuth env vars are missing" });
     }
     try {
-        // Mirror previous Python flow: exchange code, fetch profile, save user+tokens.
         const tokenRes = await fetch("https://oauth2.googleapis.com/token", {
             method: "POST",
             headers: { "Content-Type": "application/x-www-form-urlencoded" },
@@ -75,20 +70,27 @@ exports.authRouter.get("/oauth/callback/:provider", async (req, res) => {
             const profileError = await profileRes.text();
             return res.status(400).json({ detail: `Profile fetch failed: ${profileError}` });
         }
-        await profileRes.json();
+        const profile = (await profileRes.json());
+        const gmailEmail = profile.email ?? "";
         const session = await auth_1.auth.api.getSession({ headers: (0, user_1.requestHeaders)(req) });
-        if (!session?.user?.id) {
+        const userId = session?.user?.id
+            ?? req.headers["x-user-id"]
+            ?? req.query.user_id;
+        if (!userId) {
             return res.status(401).json({ detail: "Sign in first, then connect Gmail from Settings." });
         }
-        const userId = session.user.id;
-        const previous = await providerRepository_1.providerRepository.findGoogleProvider(userId);
         await providerRepository_1.providerRepository.upsertGoogleProvider(userId, {
             accessToken: tokenData.access_token,
-            refreshToken: tokenData.refresh_token ?? previous?.refreshToken ?? null,
+            refreshToken: tokenData.refresh_token ?? null,
             expiresAt: tokenData.expires_in ? new Date(Date.now() + tokenData.expires_in * 1000) : null,
             scope: tokenData.scope ?? null,
+            email: gmailEmail,
         });
-        const redirectUrl = new URL(frontendSettingsUrl);
+        const state = String(req.query.state ?? "google");
+        const returnBase = state === "onboarding"
+            ? `${env_1.env.frontendUrl.replace(/\/$/, "")}/onboarding`
+            : frontendSettingsUrl;
+        const redirectUrl = new URL(returnBase);
         redirectUrl.searchParams.set("gmail", "connected");
         redirectUrl.searchParams.set("provider", "google");
         return res.redirect(302, redirectUrl.toString());

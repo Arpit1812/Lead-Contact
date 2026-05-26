@@ -5,27 +5,31 @@ const sync_1 = require("csv-parse/sync");
 const contactRepository_1 = require("../repositories/contactRepository");
 const http_1 = require("../utils/http");
 const RESERVED_COLUMNS = new Set(["name", "email", "company", "title", "phone"]);
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 function readColumn(row, name) {
     return row[name] ?? row[name.toLowerCase()] ?? row[name.toUpperCase()] ?? "";
 }
 exports.contactService = {
-    async upload(userId, source, buffer) {
+    async upload(userId, rawSource, buffer) {
         if (buffer.byteLength > 5 * 1024 * 1024) {
             throw new http_1.HttpError(400, "CSV file is too large. Max size is 5MB.");
         }
-        const csvText = buffer.toString("utf-8").replace(/^\uFEFF/, "");
+        const source = rawSource.trim().slice(0, 200);
+        const csvText = buffer.toString("utf-8").replace(/^﻿/, "");
         const records = (0, sync_1.parse)(csvText, {
             columns: (headers) => headers.map((header) => header.trim().toLowerCase()),
             skip_empty_lines: true,
             trim: true,
         });
+        const existingEmails = await contactRepository_1.contactRepository.findEmailsByUser(userId);
         const seenEmails = new Set();
         const contacts = [];
         let duplicates = 0;
+        let crossDuplicates = 0;
         let invalid = 0;
         for (const row of records) {
             const email = readColumn(row, "email").trim();
-            if (!email) {
+            if (!email || !EMAIL_RE.test(email)) {
                 invalid += 1;
                 continue;
             }
@@ -35,6 +39,10 @@ exports.contactService = {
                 continue;
             }
             seenEmails.add(normalizedEmail);
+            if (existingEmails.has(normalizedEmail)) {
+                crossDuplicates += 1;
+                continue;
+            }
             const customFields = Object.fromEntries(Object.entries(row).filter(([key]) => !RESERVED_COLUMNS.has(key.toLowerCase())));
             contacts.push({
                 userId,
@@ -57,9 +65,9 @@ exports.contactService = {
             total_rows: records.length,
             imported: contacts.length,
             duplicates,
+            cross_duplicates: crossDuplicates,
             invalid,
             uploaded: contacts.length,
-            contacts,
         };
     },
     async list(userId, page, pageSize) {

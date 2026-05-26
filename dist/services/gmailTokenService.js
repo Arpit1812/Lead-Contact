@@ -6,8 +6,10 @@ const providerRepository_1 = require("../repositories/providerRepository");
 const http_1 = require("../utils/http");
 const REFRESH_SKEW_MS = 5 * 60 * 1000;
 exports.gmailTokenService = {
-    async getValidAccessToken(userId) {
-        const provider = await providerRepository_1.providerRepository.findGoogleProvider(userId);
+    async getValidAccessToken(userId, providerId) {
+        const provider = providerId
+            ? await providerRepository_1.providerRepository.findGoogleProviderById(userId, providerId)
+            : await providerRepository_1.providerRepository.findGoogleProvider(userId);
         if (!provider?.accessToken) {
             throw new http_1.HttpError(400, "Gmail is not connected. Connect Gmail in Settings before sending campaigns.");
         }
@@ -24,6 +26,7 @@ exports.gmailTokenService = {
             refreshToken: refreshed.refresh_token ?? provider.refreshToken,
             expiresAt,
             scope: refreshed.scope ?? provider.scope,
+            email: provider.email,
         });
     },
 };

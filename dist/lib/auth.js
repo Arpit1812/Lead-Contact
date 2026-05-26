@@ -45,4 +45,7 @@ exports.auth = (0, better_auth_1.betterAuth)({
         enabled: true,
     },
     socialProviders,
+    advanced: {
+        useSecureCookies: process.env.NODE_ENV === "production",
+    },
 });
